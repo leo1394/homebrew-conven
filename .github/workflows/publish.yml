@@ -564,8 +564,8 @@ jobs:
             [[ "$release_name" =~ ^conven-[0-9]+\.[0-9]+\.[0-9]+$ ]]
             [[ "$release_name" == "$RELEASE_NAME" ]]
             [[ "$head_branch" == "bottle/$release_name" ]]
-            git -C "$tap_path" show "$HEAD_SHA:Formula/conven.rb" | grep -Fqx \
-              "    root_url \"https://github.com/$GITHUB_REPOSITORY/releases/download/$release_name\""
+            formula_contents=$(git -C "$tap_path" show "$HEAD_SHA:Formula/conven.rb")
+            grep -Fqx "    root_url \"https://github.com/$GITHUB_REPOSITORY/releases/download/$release_name\"" <<< "$formula_contents"
             release_error="$RUNNER_TEMP/conven-release-check.err"
             umask 077
             if gh api --method GET "repos/$GITHUB_REPOSITORY/releases/tags/$release_name" \

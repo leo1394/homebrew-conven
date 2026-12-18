@@ -10,18 +10,11 @@ TEMP_DIR=""
 STAGED_FILE=""
 VERSION_PARTS=""
 
-print_info()
-{
-  printf '=> %s\n' "$1"
-}
+print_info() { printf '=> %s\n' "$1"; }
 
-print_error()
-{
-  printf 'conven installer: %s\n' "$1" >&2
-}
+print_error() { printf 'conven installer: %s\n' "$1" >&2; }
 
-cleanup()
-{
+cleanup() (
   if [[ -n "${STAGED_FILE}" ]]
   then
     rm -f "${STAGED_FILE}"
@@ -30,19 +23,15 @@ cleanup()
   then
     rm -rf "${TEMP_DIR}"
   fi
-}
+)
 
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-download()
-{
-  curl -fsSL --retry 3 --retry-delay 1 --connect-timeout 10 "$1" -o "$2"
-}
+download() { curl -fsSL --retry 3 --retry-delay 1 --connect-timeout 10 "$1" -o "$2"; }
 
-sha256_file()
-{
+sha256_file() (
   if command -v shasum >/dev/null 2>&1
   then
     shasum -a 256 "$1" | awk '{print $1}'
@@ -53,7 +42,7 @@ sha256_file()
     print_error "shasum or sha256sum is required"
     exit 1
   fi
-}
+)
 
 for command in curl tar go
 do
@@ -121,9 +110,8 @@ TAG="v${VERSION}"
 
 print_info "Downloading Conven ${VERSION} source"
 download "https://github.com/${REPOSITORY}/archive/refs/tags/${TAG}.tar.gz" "${ARCHIVE}"
-if curl -fsL --retry 3 --retry-delay 1 --connect-timeout 10 \
-  "https://raw.githubusercontent.com/${REPOSITORY}/${DEFAULT_BRANCH}/checksums/conven-${VERSION}.sha256" \
-  -o "${CHECKSUM_FILE}" 2>/dev/null
+CHECKSUM_URL="https://raw.githubusercontent.com/${REPOSITORY}/${DEFAULT_BRANCH}/checksums/conven-${VERSION}.sha256"
+if curl -fsL --retry 3 --retry-delay 1 --connect-timeout 10 "${CHECKSUM_URL}" -o "${CHECKSUM_FILE}" 2>/dev/null
 then
   EXPECTED_SHA="$(awk 'NR == 1 {print $1}' "${CHECKSUM_FILE}")"
 else
