@@ -1,17 +1,10 @@
 class Conven < Formula
   desc "Run a focused set of local microservices with remote dependencies"
   homepage "https://github.com/leo1394/homebrew-conven"
-  url "https://github.com/leo1394/homebrew-conven/archive/refs/tags/v1.1.6.tar.gz"
-  sha256 "d2e79703aa9147152fc685f6744ffdefb6bf7964e01d1853c0feed8c9c28e036"
+  url "https://github.com/leo1394/homebrew-conven/archive/refs/tags/v1.1.7.tar.gz"
+  sha256 "157894e824fef9dda3dd09eced09c22bb44ad972fd99d611bbdf692567f1afb9"
   license "MIT"
   head "https://github.com/leo1394/homebrew-conven.git", branch: "master"
-
-  bottle do
-    root_url "https://github.com/leo1394/homebrew-conven/releases/download/conven-1.1.6"
-    sha256 cellar: :any_skip_relocation, arm64_tahoe:   "fb2a1c698b04f9a1a205fef63840f596df80f134747ec55da5f654a63950bfa1"
-    sha256 cellar: :any_skip_relocation, arm64_sequoia: "50f3f6d690746490f63cea3eb05d667a5acb82561240b5b8ad607f59c812140f"
-    sha256 cellar: :any,                 x86_64_linux:  "c6db43b4926a62b1c8e019c56f0394b8eb74cbee0081dc6b316aa945073f2738"
-  end
 
   depends_on "go" => :build
 
