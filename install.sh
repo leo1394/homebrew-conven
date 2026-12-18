@@ -10,15 +10,18 @@ TEMP_DIR=""
 STAGED_FILE=""
 VERSION_PARTS=""
 
-print_info() {
+print_info()
+{
   printf '=> %s\n' "$1"
 }
 
-print_error() {
+print_error()
+{
   printf 'conven installer: %s\n' "$1" >&2
 }
 
-cleanup() {
+cleanup()
+{
   if [[ -n "${STAGED_FILE}" ]]
   then
     rm -f "${STAGED_FILE}"
@@ -33,11 +36,13 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-download() {
+download()
+{
   curl -fsSL --retry 3 --retry-delay 1 --connect-timeout 10 "$1" -o "$2"
 }
 
-sha256_file() {
+sha256_file()
+{
   if command -v shasum >/dev/null 2>&1
   then
     shasum -a 256 "$1" | awk '{print $1}'
@@ -117,8 +122,8 @@ TAG="v${VERSION}"
 print_info "Downloading Conven ${VERSION} source"
 download "https://github.com/${REPOSITORY}/archive/refs/tags/${TAG}.tar.gz" "${ARCHIVE}"
 if curl -fsL --retry 3 --retry-delay 1 --connect-timeout 10 \
-   "https://raw.githubusercontent.com/${REPOSITORY}/${DEFAULT_BRANCH}/checksums/conven-${VERSION}.sha256" \
-   -o "${CHECKSUM_FILE}" 2>/dev/null
+  "https://raw.githubusercontent.com/${REPOSITORY}/${DEFAULT_BRANCH}/checksums/conven-${VERSION}.sha256" \
+  -o "${CHECKSUM_FILE}" 2>/dev/null
 then
   EXPECTED_SHA="$(awk 'NR == 1 {print $1}' "${CHECKSUM_FILE}")"
 else
@@ -135,7 +140,10 @@ then
   print_error "could not read the published SHA256 for Conven ${VERSION}"
   exit 1
 fi
-ACTUAL_SHA="$(sha256_file "${ARCHIVE}")"
+ACTUAL_SHA="$(
+  set -e
+  sha256_file "${ARCHIVE}"
+)"
 if [[ "${ACTUAL_SHA}" != "${EXPECTED_SHA}" ]]
 then
   print_error "SHA256 verification failed for Conven ${VERSION}"
@@ -150,7 +158,8 @@ print_info "Building Conven ${VERSION} with Go ${GO_VERSION}"
   go build -trimpath -ldflags "-s -w" -o "${EXECUTABLE}" ./cmd/conven
 )
 
-if ! "${EXECUTABLE}" --version | grep -Fq "conven version ${VERSION} "
+BUILT_VERSION="$("${EXECUTABLE}" --version)"
+if [[ "${BUILT_VERSION}" != *"conven version ${VERSION} "* ]]
 then
   print_error "built executable did not report Conven version ${VERSION}"
   exit 1

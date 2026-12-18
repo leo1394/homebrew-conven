@@ -15,6 +15,7 @@ import (
 )
 
 type GuardConfigurationRequest struct {
+	Local bool `json:"local,omitempty"`
 	Service string `json:"service"`
 	Authority string `json:"authority"`
 	AppID string `json:"appId"`
@@ -40,6 +41,10 @@ func PlanGuardConfigurationReads(workspace *WorkspaceData, environment string, s
 		if !filepath.IsAbs(directory) { directory = filepath.Join(workspace.Root, directory) }
 		expand := config.ExpandContext{Workspace: "/work", Service: name, ServiceDir: directory, StateDir: "/work/.conven/runtime", RunDir: plan.RunDir, ConfigDir: filepath.Join(plan.RunDir, "configs", name), Artifact: filepath.Join(plan.RunDir, "artifacts", name), Environment: environment, Manifest: workspace.Manifest}
 		planned, err := planServiceConfig(plan, name, service, directory, expand, selection); if err != nil { return nil, err }
+		if planned != nil && planned.Plan.LocalApplication != "" {
+			requests = append(requests, GuardConfigurationRequest{Service: name, Local: true})
+			continue
+		}
 		if planned == nil || planned.Plan.SourceDriver != materialize.SourceApollo { return nil, fmt.Errorf("service %s: unsupported protected configuration source", name) }
 		data, err := os.ReadFile(filepath.Join(planned.Plan.SourceDir, planned.Plan.Bootstrap)); if err != nil { return nil, fmt.Errorf("service %s: bootstrap unavailable", name) }
 		var identity struct { AppID string `yaml:"appId"`; Cluster string `yaml:"cluster"`; Namespace string `yaml:"namespaceName"`; IP string `yaml:"ip"` }

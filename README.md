@@ -385,8 +385,14 @@ is shorthand for a service-scoped runtime copy; the actual file lives at
 replacement applies only to this guarded runtime copy and never overwrites the
 repository file.
 
-The end-to-end path from the repository baseline to remote-dependency
-preflight is:
+An Apollo policy first checks the selected environment's bootstrap. With
+`localConfigEnable: true`, Conven resolves `localConfigPath` from the service
+working directory and requires an existing YAML file inside the source
+configuration directory. The local branch skips Apollo and remote binding
+fallbacks. Both launch modes still apply routing and isolation to a private
+copy. `PROFILE_ACTIVE=local` identifies the runtime copy regardless of origin.
+
+When the flag is false or absent, the Apollo pipeline runs in this order.
 
 ```text
 repository resources/application.yaml

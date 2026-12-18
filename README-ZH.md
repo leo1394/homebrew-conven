@@ -336,7 +336,13 @@ Conven 当前不内置任何项目专用插件。`workspace --import` 会验证�
 `.conven/runtime/current/configs/<service>/application.yaml`。Apollo 整体替换只作用于
 这份受保护的运行时副本，不会覆盖仓库文件。
 
-从仓库基线配置到远程依赖预检的完整链路：
+使用 Apollo 策略时，先读取当前环境的 bootstrap。若 `localConfigEnable: true`，
+按业务进程工作目录解析 `localConfigPath`，使用配置源目录内的 YAML 文件作为基线。
+文件缺失、越界或使用符号链接会阻止启动。此分支跳过 Apollo 读取和远端缺失字段补入，
+仍会在运行副本上应用路由和安全约束。普通模式和保护模式遵循同一规则。
+`PROFILE_ACTIVE=local` 表示读取运行副本，原始来源可能是仓库或 Apollo。
+
+未设置或关闭本地开关时，Apollo 分支使用以下顺序。
 
 ```text
 仓库 resources/application.yaml

@@ -12,6 +12,7 @@ import (
 	"github.com/leo1394/homebrew-conven/internal/config"
 	"github.com/leo1394/homebrew-conven/internal/materialize"
 	"github.com/leo1394/homebrew-conven/internal/model"
+	"gopkg.in/yaml.v3"
 )
 
 type PlannedConfig struct {
@@ -135,6 +136,31 @@ func planServiceConfig(plan *Plan, name string, service model.Service, directory
 	if err := inspectPolicyConfigSource(sourceDirectory, required...); err != nil {
 		return nil, fmt.Errorf("inspect service %s policy config source: %w", name, err)
 	}
+	sourceDriver := materialize.SourceDriver(policy.Drivers.ConfigSource)
+	localApplication := ""
+	if sourceDriver == materialize.SourceApollo && bootstrap != "" {
+		data, err := os.ReadFile(filepath.Join(sourceDirectory, bootstrap))
+		if err != nil { return nil, fmt.Errorf("service %s: cannot read bootstrap", name) }
+		var choice struct {
+			Enabled bool `yaml:"localConfigEnable"`
+			Path string `yaml:"localConfigPath"`
+		}
+		if yaml.Unmarshal(data, &choice) != nil { return nil, fmt.Errorf("service %s: invalid configuration bootstrap", name) }
+		if choice.Enabled {
+			workdir, err := config.Expand(service.Runner.Workdir, context)
+			if err != nil { return nil, err }
+			if !filepath.IsAbs(workdir) { workdir = filepath.Join(directory, workdir) }
+			path := filepath.Join(workdir, choice.Path)
+			relative, err := filepath.Rel(sourceDirectory, path)
+			if err != nil || filepath.IsAbs(choice.Path) || !filepath.IsLocal(relative) ||
+				(filepath.Ext(relative) != ".yaml" && filepath.Ext(relative) != ".yml") ||
+				relative == filepath.Clean(bootstrap) || relative == filepath.Clean(runtimeBootstrap) ||
+				inspectPolicyConfigSource(sourceDirectory, relative) != nil {
+				return nil, fmt.Errorf("service %s: localConfigPath must resolve to an existing YAML application inside the configuration directory", name)
+			}
+			sourceDriver, localApplication = materialize.SourceRepository, relative
+		}
+	}
 	retryDelay, err := parseDuration(policy.Config.Apollo.RetryDelay, 0)
 	if err != nil {
 		return nil, fmt.Errorf("parse %s Apollo retry delay: %w", name, err)
@@ -153,7 +179,8 @@ func planServiceConfig(plan *Plan, name string, service model.Service, directory
 		Plan: materialize.Plan{
 			Service:          name,
 			Driver:           materialize.Driver(policy.Drivers.Materializer),
-			SourceDriver:     materialize.SourceDriver(policy.Drivers.ConfigSource),
+			SourceDriver:     sourceDriver,
+			LocalApplication: localApplication,
 			SourceDir:        sourceDirectory,
 			ConfigRoot:       filepath.Join(plan.RunDir, "configs"),
 			TargetDir:        context.ConfigDir,
@@ -266,7 +293,7 @@ func planServiceConfig(plan *Plan, name string, service model.Service, directory
 			planned.Plan.Guards = append(planned.Plan.Guards, runtimeGuards...)
 		}
 	}
-	if policy.RepositoryBindingFallbackEnabled() {
+	if sourceDriver == materialize.SourceApollo && policy.RepositoryBindingFallbackEnabled() {
 		bindings := make(map[string]bool)
 		for _, binding := range service.Discovery.EffectiveConsumerBindings() { bindings[binding] = true }
 		for _, dependency := range service.Dependencies { if dependency.Binding != "" { bindings[dependency.Binding] = true } }

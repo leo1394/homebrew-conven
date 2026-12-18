@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.7 - 2026-12-18
+
+- Honor each service's environment-specific `localConfigEnable` and `localConfigPath` in both CLI and Guard launches.
+- Validate local YAML paths inside the source configuration directory and skip Apollo reads and remote binding fallbacks for services using local configuration.
+- Support mixed local and Apollo configuration in a single Guard startup while keeping routing changes in private runtime copies.
+
 ## 1.1.6 - 2026-11-03
 
 - Prepare effective configuration and dependency inventories for selected Guard services, retaining independent configuration failures and Apollo default-cluster fallback.

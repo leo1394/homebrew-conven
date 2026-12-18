@@ -76,30 +76,33 @@ func prepareGuardConfigurations(ctx context.Context, workspace *WorkspaceData, e
 		expand := config.ExpandContext{Workspace: "/work", Service: name, ServiceDir: serviceDirectory, StateDir: "/work/.conven/runtime", RunDir: guestRuntime, ConfigDir: filepath.Join(guestRuntime, "configs", name), Artifact: filepath.Join(guestRuntime, "artifacts", name), Environment: environment, Manifest: workspace.Manifest}
 		planned, err := planServiceConfig(plan, name, service, serviceDirectory, expand, selection)
 		if err != nil { return "", err }
-		if planned == nil || planned.Plan.SourceDriver != materialize.SourceApollo { return "", fmt.Errorf("service %s host preparation currently requires an Apollo config contract", name) }
+		if planned == nil || (planned.Plan.SourceDriver != materialize.SourceApollo && planned.Plan.LocalApplication == "") { return "", fmt.Errorf("service %s host preparation currently requires an Apollo config contract", name) }
 		bootstrap, err := os.ReadFile(filepath.Join(planned.Plan.SourceDir, planned.Plan.Bootstrap))
 		if err != nil { return "", fmt.Errorf("service %s bootstrap unavailable", name) }
-		var identity struct { AppID string `yaml:"appId"`; Cluster string `yaml:"cluster"`; Namespace string `yaml:"namespaceName"` }
-		if err := yaml.Unmarshal(bootstrap, &identity); err != nil { return "", fmt.Errorf("service %s bootstrap invalid", name) }
-		data, err := readGuardResponse(filepath.Join(responseDirectory, name + ".json"))
-		if os.IsNotExist(err) { return "", fmt.Errorf("service %s host response missing; configuration read policy must include this service", name) }
-		if err != nil { return "", fmt.Errorf("service %s host response cannot be read (requires a regular file of at most 16 MiB)", name) }
-		var response struct {
-			AppID string `json:"appId"`
-			Cluster string `json:"cluster"`
-			Namespace string `json:"namespaceName"`
-			Configurations struct { Content string `json:"content"` } `json:"configurations"`
-		}
-		if json.Unmarshal(data, &response) != nil || identity.AppID == "" || identity.Cluster == "" || identity.Namespace == "" || response.AppID != identity.AppID || (response.Cluster != identity.Cluster && response.Cluster != "default") || response.Namespace != identity.Namespace {
-			return "", fmt.Errorf("service %s host response identity does not match bootstrap", name)
-		}
-		if response.Cluster != identity.Cluster { fmt.Fprintf(os.Stderr, "[Guard] service %s: Apollo returned default cluster fallback; requested cluster retained in runtime bootstrap\n", name) }
-		snapshot, err := materialize.NewHostSnapshot(bootstrap, []byte(response.Configurations.Content))
-		if err != nil { return "", fmt.Errorf("service %s host response invalid", name) }
-		sources.Services[name] = guardPreparedSource{Bootstrap: bootstrap, Application: []byte(response.Configurations.Content)}
 		planned.Plan.ConfigRoot = configRoot
 		planned.Plan.TargetDir = filepath.Join(configRoot, name)
-		if _, err := materialize.MaterializeFromSource(ctx, planned.Plan, snapshot); err != nil { return "", fmt.Errorf("service %s host materialization failed: %w", name, err) }
+		if planned.Plan.LocalApplication != "" {
+			if err := materialize.Materialize(ctx, planned.Plan); err != nil { return "", fmt.Errorf("service %s local materialization failed: %w", name, err) }
+		} else {
+			var identity struct { AppID string `yaml:"appId"`; Cluster string `yaml:"cluster"`; Namespace string `yaml:"namespaceName"` }
+			if err := yaml.Unmarshal(bootstrap, &identity); err != nil { return "", fmt.Errorf("service %s bootstrap invalid", name) }
+			data, err := readGuardResponse(filepath.Join(responseDirectory, name + ".json"))
+			if os.IsNotExist(err) { return "", fmt.Errorf("service %s host response missing; configuration read policy must include this service", name) }
+			if err != nil { return "", fmt.Errorf("service %s host response cannot be read (requires a regular file of at most 16 MiB)", name) }
+			var response struct {
+				AppID string `json:"appId"`
+				Cluster string `json:"cluster"`
+				Namespace string `json:"namespaceName"`
+				Configurations struct { Content string `json:"content"` } `json:"configurations"`
+			}
+			if json.Unmarshal(data, &response) != nil || identity.AppID == "" || identity.Cluster == "" || identity.Namespace == "" || response.AppID != identity.AppID || (response.Cluster != identity.Cluster && response.Cluster != "default") || response.Namespace != identity.Namespace {
+				return "", fmt.Errorf("service %s host response identity does not match bootstrap", name)
+			}
+			if response.Cluster != identity.Cluster { fmt.Fprintf(os.Stderr, "[Guard] service %s: Apollo returned default cluster fallback; requested cluster retained in runtime bootstrap\n", name) }
+			snapshot, err := materialize.NewHostSnapshot(bootstrap, []byte(response.Configurations.Content))
+			if err != nil { return "", fmt.Errorf("service %s host response invalid", name) }
+			if _, err := materialize.MaterializeFromSource(ctx, planned.Plan, snapshot); err != nil { return "", fmt.Errorf("service %s host materialization failed: %w", name, err) }
+		}
 		// Guard adapters must see the effective configuration, including repository
 		// fallbacks and routes, rather than only the remote Apollo fragment.
 		effective, err := os.ReadFile(filepath.Join(planned.Plan.TargetDir, planned.Plan.Application))

@@ -54,6 +54,7 @@ type Plan struct {
 	ConfigRoot       string
 	TargetDir        string
 	Application      string
+	LocalApplication string // Selected repository input, independent of the runtime filename.
 	Bootstrap        string
 	RuntimeBootstrap string
 	Apollo           Apollo
@@ -113,7 +114,12 @@ func materializeWithSource(ctx context.Context, plan Plan, report *[]BindingOrig
 	if err != nil {
 		return fmt.Errorf("resolve application: %w", err)
 	}
-	application, err := os.ReadFile(applicationPath)
+	inputPath := applicationPath
+	if validated.LocalApplication != "" {
+		inputPath, err = secureJoin(staging, validated.LocalApplication)
+		if err != nil { return fmt.Errorf("resolve local application: %w", err) }
+	}
+	application, err := os.ReadFile(inputPath)
 	if err != nil && !(validated.SourceDriver == SourceApollo && os.IsNotExist(err)) {
 		return fmt.Errorf("read application source: %w", err)
 	}
@@ -294,6 +300,9 @@ func validatePlan(plan Plan) (Plan, error) {
 	}
 	if withinDirectory(source, configRoot) {
 		return Plan{}, fmt.Errorf("config root %q must not be inside source directory %q", configRoot, source)
+	}
+	if plan.LocalApplication != "" && (plan.SourceDriver != SourceRepository || validateRelativeFile(plan.LocalApplication) != nil) {
+		return Plan{}, errors.New("invalid local application source")
 	}
 	if err := validateRelativeFile(plan.Application); err != nil {
 		return Plan{}, fmt.Errorf("Application: %w", err)
