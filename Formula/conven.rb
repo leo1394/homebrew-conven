@@ -6,6 +6,13 @@ class Conven < Formula
   license "MIT"
   head "https://github.com/leo1394/homebrew-conven.git", branch: "master"
 
+  bottle do
+    root_url "https://github.com/leo1394/homebrew-conven/releases/download/conven-1.1.7"
+    sha256 cellar: :any_skip_relocation, arm64_tahoe:   "06933bf4d85468294c69c15c57d151cf4ef12266e147847b982970844e4da6a7"
+    sha256 cellar: :any_skip_relocation, arm64_sequoia: "ce0b25c2f2f4657828de022b311f154a81d0ed8e32ac6c3e7f7bedefc1a73620"
+    sha256 cellar: :any,                 x86_64_linux:  "8eb1dcfd504bc01d7e30460534f6a9ed5347fbca033099d578a5098af1bd14d7"
+  end
+
   depends_on "go" => :build
 
   def install
